@@ -371,4 +371,3 @@ For support and questions:
 - Contact the development team
 - Check documentation
 
-MIT License
