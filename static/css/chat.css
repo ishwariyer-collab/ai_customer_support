@@ -1,0 +1,106 @@
+.chat-container {
+    padding: 1rem;
+    background-color: #f8f9fa;
+}
+
+.chat-message {
+    margin-bottom: 1.5rem;
+    clear: both;
+}
+
+.message-bubble {
+    border-radius: 1rem !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+
+.customer-message .message-bubble {
+    margin-left: 20%;
+    background-color: #0d6efd !important;
+    color: white;
+}
+
+.staff-message .message-bubble {
+    margin-right: 20%;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+}
+
+.ai-message .message-bubble {
+    margin-right: 20%;
+    background-color: #17a2b8 !important;
+    color: white;
+}
+
+.message-meta {
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.customer-message .message-meta {
+    text-align: right;
+}
+
+.staff-message .message-meta,
+.ai-message .message-meta {
+    text-align: left;
+}
+
+/* Response Form Styling */
+.response-form {
+    background-color: #fff;
+    border-top: 1px solid #dee2e6;
+    padding: 1rem;
+}
+
+.response-form textarea {
+    border-radius: 1.5rem;
+    padding: 0.75rem 1.25rem;
+}
+
+.response-form .btn {
+    border-radius: 1.5rem;
+}
+
+/* Status badges */
+.status-badge {
+    font-size: 0.9rem;
+    padding: 0.5rem 1rem;
+    border-radius: 1rem;
+}
+
+/* Ticket info section */
+.ticket-info {
+    background-color: #fff;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.ticket-description {
+    background-color: #f8f9fa;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    margin-top: 1rem;
+}
+
+/* Make the chat container stick to the bottom */
+.chat-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 250px);
+}
+
+.chat-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.response-form {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    padding: 1rem;
+    border-top: 1px solid #dee2e6;
+}

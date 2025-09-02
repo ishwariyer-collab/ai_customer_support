@@ -1,0 +1,86 @@
+{% extends 'support/base.html' %}
+
+{% block title %}Dashboard - Customer Support{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    {% if messages %}
+    <div class="messages mb-3">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>{% if user.is_staff %}All Support Tickets{% else %}My Tickets{% endif %}</h2>
+        </div>
+        {% if not user.is_staff %}
+        <div class="col-md-4 text-end">
+            <a href="{% url 'support:create_ticket' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> New Ticket
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if tickets %}
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    {% if user.is_staff %}
+                    <th>Customer</th>
+                    {% endif %}
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ticket in tickets %}
+                <tr>
+                    <td>#{{ ticket.id }}</td>
+                    <td>{{ ticket.title }}</td>
+                    <td>{{ ticket.get_category_display }}</td>
+                    <td>
+                        <span class="badge {% if ticket.status == 'closed' %}bg-success
+                                      {% elif ticket.status == 'in_progress' %}bg-warning
+                                      {% elif ticket.status == 'new' %}bg-primary
+                                      {% elif ticket.status == 'waiting' %}bg-info
+                                      {% else %}bg-secondary{% endif %}">
+                            {{ ticket.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ ticket.created_at|date:"M d, Y" }}</td>
+                    {% if user.is_staff %}
+                    <td>{{ ticket.customer.username }}</td>
+                    {% endif %}
+                    <td>
+                        <a href="{% url 'support:ticket_detail' ticket.id %}" class="btn btn-sm btn-outline-primary">
+                            View Details
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-info">
+        {% if user.is_staff %}
+        No tickets have been submitted yet.
+        {% else %}
+        You haven't submitted any tickets yet. 
+        <a href="{% url 'support:create_ticket' %}" class="alert-link">Create your first ticket</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

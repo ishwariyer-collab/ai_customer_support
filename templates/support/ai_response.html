@@ -1,0 +1,109 @@
+{% extends 'support/base.html' %}
+
+{% block title %}AI Response - Ticket #{{ ticket.id }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">AI Generated Response - Ticket #{{ ticket.id }}</h4>
+            <span class="badge bg-info">AI Generated</span>
+        </div>
+        <div class="card-body">
+            <div class="mb-4">
+                <h5>Original Ticket</h5>
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <h6>{{ ticket.title }}</h6>
+                        <p class="mb-0">{{ ticket.description }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <h5>AI Generated Response</h5>
+                <div id="aiResponseContainer">
+                    <div class="d-flex justify-content-center my-5" id="loadingSpinner">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                    <div id="aiResponseContent" style="display: none;">
+                        <textarea class="form-control" rows="6" id="responseText"></textarea>
+                    </div>
+                    <div id="errorMessage" class="alert alert-danger mt-3" style="display: none;"></div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <h5>Edit & Submit Response</h5>
+                <form method="post" action="{% url 'support:add_response' ticket.id %}" id="responseForm">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="editedResponse" class="form-label">Edit Response (if needed)</label>
+                        <textarea class="form-control" id="editedResponse" name="content" rows="6" required></textarea>
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="internalNote" name="internal_note">
+                        <label class="form-check-label" for="internalNote">Mark as Internal Note</label>
+                    </div>
+                    <input type="hidden" name="is_ai_generated" value="true">
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Submit Response</button>
+                        <button type="button" class="btn btn-secondary" onclick="window.history.back()">Cancel</button>
+                        <button type="button" class="btn btn-info" onclick="regenerateResponse()">Regenerate Response</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    generateAIResponse();
+});
+
+function generateAIResponse() {
+    const spinner = document.getElementById('loadingSpinner');
+    const content = document.getElementById('aiResponseContent');
+    const responseText = document.getElementById('responseText');
+    const editedResponse = document.getElementById('editedResponse');
+    const errorMessage = document.getElementById('errorMessage');
+
+    spinner.style.display = 'flex';
+    content.style.display = 'none';
+    errorMessage.style.display = 'none';
+
+    fetch(`/tickets/{{ ticket.id }}/ai-response/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            'Accept': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        spinner.style.display = 'none';
+        if (data.success) {
+            content.style.display = 'block';
+            responseText.value = data.response;
+            editedResponse.value = data.response;
+        } else {
+            throw new Error(data.error || 'Failed to generate AI response');
+        }
+    })
+    .catch(error => {
+        spinner.style.display = 'none';
+        errorMessage.style.display = 'block';
+        errorMessage.textContent = error.message;
+    });
+}
+
+function regenerateResponse() {
+    generateAIResponse();
+}
+</script>
+{% endblock %}

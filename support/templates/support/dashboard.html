@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+
+{% block title %}Staff Dashboard - AI Support System{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Total Tickets</h6>
+                        <h3 class="mb-0">{{ tickets.count }}</h3>
+                    </div>
+                    <i class="fas fa-ticket-alt fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">New Tickets</h6>
+                        <h3 class="mb-0">{{ tickets.new.count }}</h3>
+                    </div>
+                    <i class="fas fa-bell fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Resolved Today</h6>
+                        <h3 class="mb-0">{{ tickets.resolved_today.count }}</h3>
+                    </div>
+                    <i class="fas fa-check-circle fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Avg Response Time</h6>
+                        <h3 class="mb-0">2.4h</h3>
+                    </div>
+                    <i class="fas fa-clock fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Ticket List -->
+<div class="card">
+    <div class="card-header bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Recent Tickets</h5>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+                    <i class="fas fa-filter me-1"></i>Filter
+                </button>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#">All Tickets</a></li>
+                    <li><a class="dropdown-item" href="#">New Tickets</a></li>
+                    <li><a class="dropdown-item" href="#">In Progress</a></li>
+                    <li><a class="dropdown-item" href="#">Resolved</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Title</th>
+                        <th>Customer</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ticket in tickets %}
+                    <tr>
+                        <td>#{{ ticket.id }}</td>
+                        <td>
+                            <a href="{% url 'support:ticket_detail' ticket.id %}" class="text-decoration-none">
+                                {{ ticket.title }}
+                            </a>
+                        </td>
+                        <td>{{ ticket.customer.username }}</td>
+                        <td>
+                            <span class="badge bg-info">{{ ticket.get_category_display }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ ticket.status|yesno:'success,warning' }}">
+                                {{ ticket.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ ticket.created_at|date:"M d, Y H:i" }}</td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="{% url 'support:ticket_detail' ticket.id %}" 
+                                   class="btn btn-sm btn-outline-primary"
+                                   data-bs-toggle="tooltip"
+                                   title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <button type="button" 
+                                        class="btn btn-sm btn-outline-success ai-generate-btn"
+                                        data-bs-toggle="tooltip"
+                                        data-ticket-id="{{ ticket.id }}"
+                                        title="Generate AI Response">
+                                    <i class="fas fa-robot"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4">
+                            <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
+                            <p class="mb-0 text-muted">No tickets found</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function generateAIResponse(e, ticketId) {
+    const button = e.currentTarget;
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    
+    fetch(`/support/ticket/${ticketId}/generate-response/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            window.location.href = `/support/ticket/${ticketId}/`;
+        } else {
+            alert('Failed to generate AI response: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('An error occurred while generating the AI response');
+        console.error('Error:', error);
+    })
+    .finally(() => {
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-robot"></i>';
+    });
+}
+
+// Initialize tooltips and AI response buttons
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+
+    // Initialize AI response buttons
+    document.querySelectorAll('.ai-generate-btn').forEach(function(button) {
+        button.addEventListener('click', function(e) {
+            const ticketId = this.getAttribute('data-ticket-id');
+            generateAIResponse(e, ticketId);
+        });
+    });
+});
+</script>
+{% endblock %}

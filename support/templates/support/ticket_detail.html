@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+
+{% block title %}Ticket #{{ ticket.id }} - AI Support System{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="row">
+    <!-- Ticket Details -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">{{ ticket.title }}</h4>
+                    <div class="d-flex align-items-center">
+                        {% if can_resolve and ticket.status != 'resolved' %}
+                        <form method="post" action="{% url 'support:update_ticket_status' ticket.id %}" class="me-2">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="resolved">
+                            <button type="submit" class="btn btn-success btn-sm">
+                                <i class="fas fa-check me-1"></i>Mark as Resolved
+                            </button>
+                        </form>
+                        {% endif %}
+                        {% if user.is_staff and ticket.status != 'closed' %}
+                        <form method="post" action="{% url 'support:update_ticket_status' ticket.id %}" class="me-2">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="closed">
+                            <button type="submit" class="btn btn-secondary btn-sm">
+                                <i class="fas fa-times me-1"></i>Close Ticket
+                            </button>
+                        </form>
+                        {% endif %}
+                        <span class="badge bg-{{ ticket.status|yesno:'success,warning' }}">
+                            {{ ticket.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">
+                            <i class="fas fa-user me-1"></i>{{ ticket.customer.username }}
+                        </span>
+                        <span class="text-muted">
+                            <i class="fas fa-calendar-alt me-1"></i>{{ ticket.created_at|date:"M d, Y H:i" }}
+                        </span>
+                    </div>
+                    <span class="badge bg-info">{{ ticket.get_category_display }}</span>
+                </div>
+                <p class="card-text">{{ ticket.description|linebreaks }}</p>
+            </div>
+        </div>
+
+        <!-- Responses -->
+        {% for response in responses %}
+        <div class="card mb-3 {% if response.is_ai_generated %}bg-light-info{% else %}bg-light-success{% endif %}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <div>
+                        <strong>{{ response.responder.username }}</strong>
+                        {% if response.is_ai_generated %}
+                        <span class="badge bg-info ms-2">AI Generated</span>
+                        {% endif %}
+                        {% if response.internal_note %}
+                        <span class="badge bg-warning ms-2">Internal Note</span>
+                        {% endif %}
+                    </div>
+                    <small class="text-muted">
+                        {{ response.created_at|date:"M d, Y H:i" }}
+                    </small>
+                </div>
+                <p class="card-text mb-0">{{ response.message|linebreaks }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Response Form -->
+    {% if user.is_staff or user == ticket.customer %}
+    <div class="col-md-4">
+        <div class="card sticky-top" style="top: 20px;">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-reply me-2"></i>Add Response</h5>
+            </div>
+            <div class="card-body">
+                {% if user.is_staff %}
+                <button id="generateAiBtn" 
+                        class="btn btn-info w-100 mb-3"
+                        data-ticket-id="{{ ticket.id }}">
+                    <i class="fas fa-robot me-2"></i>Generate AI Response
+                </button>
+                {% endif %}
+
+                <form method="post" action="{% url 'support:add_response' ticket.id %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        {{ form.message }}
+                        {% if form.message.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.message.errors|join:", " }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if user.is_staff %}
+                    <div class="mb-3">
+                        <div class="form-check">
+                            {{ form.internal_note }}
+                            <label class="form-check-label" for="{{ form.internal_note.id_for_label }}">
+                                Internal Note (not visible to customer)
+                            </label>
+                        </div>
+                    </div>
+
+                    <input type="hidden" name="is_ai_generated" id="isAiGenerated" value="false">
+                    {% endif %}
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane me-2"></i>Send Response
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if user.is_staff %}
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const generateAiBtn = document.getElementById('generateAiBtn');
+    const messageField = document.getElementById('{{ form.message.id_for_label }}');
+    const isAiGeneratedField = document.getElementById('isAiGenerated');
+
+    if (generateAiBtn && messageField) {
+        generateAiBtn.addEventListener('click', function() {
+            const ticketId = this.dataset.ticketId;
+            const originalText = this.innerHTML;
+            const btn = this;
+
+            // Disable button and show loading state
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generating...';
+
+            // Make API call to generate response
+            fetch(`{% url 'support:generate_ai_response' ticket.id %}`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'Accept': 'application/json',
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.error || 'Failed to generate AI response');
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    messageField.value = data.response;
+                    isAiGeneratedField.value = 'true';
+                    btn.classList.remove('btn-info');
+                    btn.classList.add('btn-success');
+                    btn.innerHTML = '<i class="fas fa-check me-2"></i>AI Response Generated';
+                } else {
+                    throw new Error(data.error || 'Failed to generate AI response');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                // Log the full error details
+                console.error('Error details:', {
+                    message: error.message,
+                    stack: error.stack,
+                    response: error.response
+                });
+                
+                if (error.response) {
+                    error.response.text().then(text => {
+                        console.error('Error response:', text);
+                        alert('Error generating AI response. Check console for details.');
+                    });
+                } else {
+                    alert('Error generating AI response: ' + error.message);
+                }
+                btn.innerHTML = originalText;
+            })
+            .finally(() => {
+                btn.disabled = false;
+            });
+        });
+
+        // Reset button state when user manually edits response
+        messageField.addEventListener('input', function() {
+            if (generateAiBtn.classList.contains('btn-success')) {
+                generateAiBtn.innerHTML = '<i class="fas fa-robot me-2"></i>Generate AI Response';
+                generateAiBtn.classList.remove('btn-success');
+                generateAiBtn.classList.add('btn-info');
+                isAiGeneratedField.value = 'false';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
+{% endif %}
+{% endblock %}
